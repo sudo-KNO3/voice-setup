@@ -39,6 +39,19 @@ It only records while Claude is working, never while Claude is speaking or
 listening, so it cannot transcribe Claude's own voice off the speakers and
 cannot compete with `converse` for the same words.
 
+**Barge-in** (`claude/plugins/voice-hud/bargein.py`) — start talking and Claude
+stops, in about 200 ms. This is only possible because the microphone runs
+through the echo canceller: with Claude's own voice subtracted, measured
+leakage while the TTS plays at normal volume is a frame RMS of 0.00066 at its
+loudest, *below* the silent room, against roughly 0.236 for speech. So
+detecting an interruption needs nothing but a loudness test — no
+transcription, no waiting on Whisper. It mutes only Claude's own audio stream,
+matched by application name, so your music and your browser keep playing.
+
+Firing also arms the background listener, because `converse` does not start
+recording until its playback finishes — without that, the words you interrupt
+with would go nowhere.
+
 **Desktop notification hooks** (`claude/settings-hooks.json`) — a loud popup
 when Claude needs approval, a quiet one when it's your turn. No popup per
 reply, since the reply is already spoken aloud.
@@ -79,6 +92,9 @@ Whisper server on `127.0.0.1:2022` and Kokoro on `127.0.0.1:8880`.
   chime.
 - Whisper narrates silence as `(crickets chirping)`, `[BLANK_AUDIO]`, `*sighs*`
   and similar. These are filtered, but the filter is a list, not magic.
+- Muting stops the *sound* immediately, but `converse` still plays out the
+  rest of the message silently before it starts listening. A long spoken reply
+  therefore leaves a long gap after an interruption. Keep replies short.
 - The panel needs a wide terminal — it docks beside the transcript from about
   110 columns and waits below that.
 

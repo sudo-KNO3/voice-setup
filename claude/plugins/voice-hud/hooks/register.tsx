@@ -131,6 +131,15 @@ export const register: Register = on => {
         })
         for await (const { text } of listener) $.ui.log(text, { to: 'debug' })
       })()
+      // Barge-in: mutes Claude's TTS when he starts talking over it. Only
+      // viable because the mic runs through the echo canceller -- see
+      // bargein.py. Needs a python with sounddevice and numpy.
+      void (async () => {
+        const guard = $.process.spawn({
+          argv: ['bash', `${$.plugin.root}/bargein.sh`, PHASE_FILE],
+        })
+        for await (const { text } of guard) $.ui.log(text, { to: 'debug' })
+      })()
       // Show a capture as it lands, not only when Claude next speaks.
       $.clock.every(1200, () => void drainFile($))
     } catch {
