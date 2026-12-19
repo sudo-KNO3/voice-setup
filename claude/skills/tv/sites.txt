@@ -1,0 +1,7 @@
+# Sites the TV skill may open and click around in.
+# One per line: <shortname> <url>
+# Lines starting with # are ignored. Kiefer adds to this himself.
+#
+# Nothing outside this list gets opened without asking him first.
+
+youtube   https://www.youtube.com

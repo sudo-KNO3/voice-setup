@@ -40,7 +40,13 @@ BLOCK = 1600                  # 100 ms
 # Echo leakage peaked at 0.00066; his speech sits near 0.236. Sit well clear
 # of the first without demanding he shout.
 THRESHOLD = 0.015
-HITS_TO_FIRE = 2              # 2 x 100 ms, so ~200 ms to react
+# 200 ms was too eager: he thinks out loud while Claude talks, so a stray
+# word cut every sentence short and it looked like Claude had stopped
+# responding entirely. Half a second of SUSTAINED speech means he means it.
+HITS_TO_FIRE = 5              # 5 x 100 ms
+# And ignore the opening of an utterance, so a trailing word from his last
+# sentence cannot kill the reply before it starts.
+GRACE_BLOCKS = 12             # 1.2 s
 # Claude's TTS, as PipeWire names it. Deliberately specific: muting by sink
 # alone would also silence Chrome and YouTube.
 TTS_STREAM = re.compile(r"PipeWire ALSA \[python3\.\d+\]")
@@ -107,11 +113,12 @@ def main() -> int:
             time.sleep(0.3)
 
     hits = 0
+    blocks = 0
     muted = False
     was_speaking = False
 
     def on_block(indata, _frames, _t, _status):
-        nonlocal hits, muted, was_speaking
+        nonlocal hits, blocks, muted, was_speaking
         phase = phase_of(phase_file)
         speaking = phase.startswith("speaking") or phase.startswith("listening")
 
@@ -130,6 +137,19 @@ def main() -> int:
             set_muted(False)
             muted = False
             hits, was_speaking = 0, True
+            blocks = 0
+
+        blocks += 1
+        if blocks <= GRACE_BLOCKS:
+            # PipeWire's module-stream-restore remembers a mute BY APPLICATION
+            # NAME, so after this has fired a few times a brand new TTS stream
+            # can be born already muted -- and the unmute at the start of the
+            # phase ran before that stream existed, so it found nothing and did
+            # nothing. Claude then "spoke" in silence. Retry while the stream
+            # is appearing; a handful of pactl calls per utterance is cheap.
+            if blocks in (2, 5, 9):
+                set_muted(False)
+            return
 
         if muted:
             return
@@ -138,6 +158,16 @@ def main() -> int:
         hits = hits + 1 if rms > THRESHOLD else 0
 
         if hits >= HITS_TO_FIRE:
+            # Only a real TTS stream means Claude is actually speaking. The
+            # phase file says "listening" for the whole of a speak-then-listen
+            # call, so it cannot tell playback from recording -- and firing
+            # during the recording half muted nothing while flipping the phase,
+            # which armed the background listener on top of converse and had
+            # them both transcribing the same words.
+            ids = tts_sink_inputs()
+            if not ids:
+                hits = 0
+                return
             n = set_muted(True)
             muted = True
             hits = 0

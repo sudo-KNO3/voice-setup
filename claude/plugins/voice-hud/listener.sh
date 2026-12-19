@@ -14,7 +14,11 @@ set -uo pipefail
 PHASE_FILE="${1:?usage: listener.sh <phase-file> <out-file> [device] [chunk]}"
 OUT="${2:?usage: listener.sh <phase-file> <out-file> [device] [chunk]}"
 DEVICE="${3:-mic_ns}"
-CHUNK="${4:-4}"
+# 2s, not 4: he measured the lag between speaking and Claude acting and
+# wanted it down. Whisper on the GPU returns in ~0.5s, so the chunk length
+# IS the latency. Shorter splits more sentences across chunks -- that is the
+# trade, and he chose speed.
+CHUNK="${4:-2}"
 WHISPER="${VOICEMODE_STT_URL:-http://127.0.0.1:2022/v1/audio/transcriptions}"
 CHIME="${VOICE_HUD_CHIME-/usr/share/sounds/freedesktop/stereo/message.oga}"
 

@@ -51,57 +51,46 @@ actually in front. GNOME's screenshot D-Bus is blocked (`AccessDenied`), and
 - Audio goes to the TV through the echo-cancel sink, so barge-in works: he
   can talk over you and you stop.
 
-## Starting — put Chrome on the TV yourself
+## Starting — use the script, not the steps
 
-Do not ask him to drag a window. This works:
+`tv.sh` lives beside this file and encodes everything that went wrong before.
 
 ```bash
-pkill -x chrome; sleep 3; pkill -9 -x chrome; sleep 2   # see the warning below
-google-chrome --ozone-platform=x11 \
-  --window-position=1920,0 --window-size=1920,1080 &
+~/.claude/skills/tv/tv.sh start      # kill Chrome properly, place it on the TV
+# -> then create the tab with tabs_context_mcp and navigate it
+~/.claude/skills/tv/tv.sh tidy       # close Chrome's own startup tab
+~/.claude/skills/tv/tv.sh shot       # capture the REAL window, tab strip and all
 ```
 
-**`pkill -f google-chrome` does not kill Chrome.** The processes are
-`/opt/google/chrome/chrome`, which contains `google/chrome`, not
-`google-chrome`, so the pattern matches nothing and the command silently
-succeeds. Every "restart" then stacks another window on the last, which is
-exactly how a pile of stray `about:blank` windows appeared and sent me
-chasing a session-restore ghost that did not exist. Use `pkill -x chrome`
-and **verify** with `pgrep -xc chrome` before relaunching.
+`start` reads the TV's geometry from `xrandr`, so it does not hardcode a
+monitor, and refuses to launch if Chrome would not die. `tidy` only acts when
+Chrome's startup tab is actually in front, so it can never close the tab he is
+watching. `shot` writes a PNG — read it; it is the only honest view of what is
+on his screen.
 
-Pass no startup URL. Passing one puts that page in the session and it keeps
-coming back.
+**How `tidy` can click at all:** `python-xlib`'s XTEST, already installed, and
+Chrome is under XWayland so X11 input reaches it. No sudo, no xdotool.
 
-`--ozone-platform=x11` is the whole trick. Under native Wayland Chrome ignores
-`--window-position`; under XWayland it honours it exactly. Get the TV's x
-offset from `xrandr --listmonitors` (`HDMI-3 ... +1920+0` → `1920`), never
-hardcode it.
+## Where you may go
 
-Verify rather than assume, with `xwininfo -root -children` and `xprop`:
-the window should report its width and an `Absolute upper-left X` matching
-the TV.
+`sites.txt` beside this file lists the sites he has allowed, one per line.
+Read it. Open anything on it freely. **Anything not on it, ask first** — and
+if he approves it for good, add the line.
 
-**Unsolved: the tab you drive may not be the tab he sees.** The extension
-creates its own tab rather than adopting Chrome's startup tab, so the startup
-tab stays in front — the window title reads `New Tab` while you drive YouTube
-behind it. `tabs_context_mcp` only lists its own group, so it reports one tab
-and looks fine. Confirm against the real window title with `xprop`, and if it
-does not match the page you loaded, say so rather than reading out a screen
-he cannot see.
+## Popups and overlays
 
-These were tried and do not work:
+He does not want to see them. After a page loads and after any click that
+might spawn one:
 
-| Attempt | Result |
-| --- | --- |
-| `--no-startup-window` | Chrome exits; no window keeps it alive |
-| `background_mode.enabled` in Preferences | still exits |
-| Startup tab that runs `window.close()` | closes the whole window, Chrome quits |
-| `--remote-debugging-port` to close the tab | refused on the default profile; needs its own `--user-data-dir` |
-| `window.focus()` in the driven tab | reports foreground, window title unchanged |
+- A **new tab or window** you opened: close it with `tabs_close_mcp`.
+- A **modal or overlay** on the page: dismiss it. `find` the close or "No
+  thanks" control and click it; prefer the page's own dismiss button over
+  deleting nodes.
+- **Cookie or consent banners:** decline, never accept.
+- **Sign-in, subscribe or payment prompts:** do not interact. Say it needs him
+  and stop.
 
-Until there is a real fix, one click on the tab from him settles it.
-
-Then `navigate`, and say nothing until the page is up.
+Do not narrate any of this. Just clear it and carry on.
 
 ## Zoom out for couch distance
 
