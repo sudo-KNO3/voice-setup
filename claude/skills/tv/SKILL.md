@@ -25,10 +25,21 @@ Be brief out loud: he is trying to watch something, not have a conversation.
 Do not ask him to drag a window. This works:
 
 ```bash
-pkill -f google-chrome; sleep 3
+pkill -x chrome; sleep 3; pkill -9 -x chrome; sleep 2   # see the warning below
 google-chrome --ozone-platform=x11 \
-  --window-position=1920,0 --window-size=1920,1080 about:blank &
+  --window-position=1920,0 --window-size=1920,1080 &
 ```
+
+**`pkill -f google-chrome` does not kill Chrome.** The processes are
+`/opt/google/chrome/chrome`, which contains `google/chrome`, not
+`google-chrome`, so the pattern matches nothing and the command silently
+succeeds. Every "restart" then stacks another window on the last, which is
+exactly how a pile of stray `about:blank` windows appeared and sent me
+chasing a session-restore ghost that did not exist. Use `pkill -x chrome`
+and **verify** with `pgrep -xc chrome` before relaunching.
+
+Pass no startup URL. Passing one puts that page in the session and it keeps
+coming back.
 
 `--ozone-platform=x11` is the whole trick. Under native Wayland Chrome ignores
 `--window-position`; under XWayland it honours it exactly. Get the TV's x
@@ -39,12 +50,25 @@ Verify rather than assume, with `xwininfo -root -children` and `xprop`:
 the window should report its width and an `Absolute upper-left X` matching
 the TV.
 
-**The tab you drive must be the tab he sees.** The extension works only on
-tabs in its own group, and a tab he opened himself will sit in front of yours
-while you drive an invisible one — this happened. Restarting Chrome with no
-startup URL fixes it: Chrome restores the session, the extension's tab comes
-back as `selectedTabId`, and it is the only one. Check `tabs_context_mcp`
-reports exactly one tab and that it is selected.
+**Unsolved: the tab you drive may not be the tab he sees.** The extension
+creates its own tab rather than adopting Chrome's startup tab, so the startup
+tab stays in front — the window title reads `New Tab` while you drive YouTube
+behind it. `tabs_context_mcp` only lists its own group, so it reports one tab
+and looks fine. Confirm against the real window title with `xprop`, and if it
+does not match the page you loaded, say so rather than reading out a screen
+he cannot see.
+
+These were tried and do not work:
+
+| Attempt | Result |
+| --- | --- |
+| `--no-startup-window` | Chrome exits; no window keeps it alive |
+| `background_mode.enabled` in Preferences | still exits |
+| Startup tab that runs `window.close()` | closes the whole window, Chrome quits |
+| `--remote-debugging-port` to close the tab | refused on the default profile; needs its own `--user-data-dir` |
+| `window.focus()` in the driven tab | reports foreground, window title unchanged |
+
+Until there is a real fix, one click on the tab from him settles it.
 
 Then `navigate`, and say nothing until the page is up.
 
