@@ -111,6 +111,9 @@ except Exception: print("")' 2>/dev/null)"
 
   if [[ -n "$TEXT" ]] && ! is_noise "$TEXT"; then
     printf '%s\t%s\n' "$(date +%s)" "$TEXT" >> "$OUT"
+    # A second copy nobody truncates. The mod drains $OUT every 1.2s, so a
+    # tailer racing it would miss lines; fastcmd.py reads this instead.
+    [[ -n "${VOICE_HUD_TEE:-}" ]] && printf '%s\t%s\n' "$(date +%s)" "$TEXT" >> "$VOICE_HUD_TEE"
     # Audible receipt: he asked for "feedback that it's actually been taking
     # in", and he is usually not looking at the screen. Quiet and short, so it
     # does not land in the next chunk as speech.

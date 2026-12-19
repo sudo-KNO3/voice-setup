@@ -150,6 +150,32 @@ then `key` with `f`. Confirm in four words or fewer ("Playing it now").
 Then **stop talking.** Do not narrate, do not ask how it is, do not offer
 related videos. He is watching. Say nothing until he speaks.
 
+## fastcmd: take Claude out of the loop
+
+Claude needs ~11 s of thinking per tool call, so "pause" spoken aloud landed
+fifteen-odd seconds later even though the microphone heard it in two. For
+playback controls that *is* the experience, and none of them need a model.
+
+`fastcmd.py` tails the listener's transcript and presses YouTube's own
+keyboard shortcut with XTEST — `k` play/pause, `m` mute, `f` fullscreen,
+`j`/`l` skip. About two seconds end to end, with Claude not involved.
+
+```bash
+VOICE_HUD_TEE=/tmp/claude-1000/voice-tee.tsv \
+  bash ~/.claude/plugins/voice-hud/listener.sh <phase> <heard> mic_ns 2 &
+python3 ~/.claude/skills/tv/fastcmd.py /tmp/claude-1000/voice-tee.tsv &
+```
+
+The tee matters: the mod truncates the heard file every 1.2 s, so a tailer
+racing it loses lines. `VOICE_HUD_TEE` is a second copy nobody truncates.
+
+It only fires on phrases of **seven words or fewer**, so thinking aloud does
+not trigger it, and it has a 3 s repeat guard. **Bare words must be matched**
+— the first version required "play it" or "play the video" and sat there
+while he said "Play!" at it.
+
+Claude still handles everything else: searching, picking videos, navigating.
+
 ## Commands — fixed vocabulary, run them, don't improvise
 
 He asked for this directly: "we should have a list of commands for this
