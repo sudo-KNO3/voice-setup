@@ -20,6 +20,7 @@ Run it for the session:  python3 bargein.py <phase-file>
 """
 from __future__ import annotations
 
+import fcntl
 import math
 import os
 import re
@@ -86,6 +87,17 @@ def main() -> int:
         print(__doc__, file=sys.stderr)
         return 2
     phase_file = Path(sys.argv[1])
+
+    # Single instance. A mod reload spawns another copy, and two detectors
+    # race each other muting and unmuting the same stream. The listener has
+    # the same guard via flock(1); this is the python equivalent.
+    lock_path = f"{phase_file}.bargein.lock"
+    lock = open(lock_path, "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        print(f"bargein: another detector holds {lock_path}; exiting", file=sys.stderr)
+        return 0
 
     hits = 0
     muted = False

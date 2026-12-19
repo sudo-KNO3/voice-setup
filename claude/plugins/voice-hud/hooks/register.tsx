@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import type { Activity, Interjection, LogLine, Phase, VoiceTurn } from '../types'
+import type { Activity, Interjection, LogLine, Machine, Phase, VoiceTurn } from '../types'
 
 const PANE = 'voice-hud'
 
@@ -40,6 +40,71 @@ const caught = atom(
   { shape: 'caught-2' },
 )
 
+const machine = atom(
+  { plugin: 'voice-hud', key: 'machine' } as const,
+  null as Machine | null,
+  { shape: 'machine-1' },
+)
+
+/** Previous /proc/stat totals, so CPU can be a rate rather than a lifetime average. */
+let cpuPrev: { idle: number; total: number } | null = null
+
+/** Read RAM and CPU straight from /proc -- no subprocess, a few hundred bytes. */
+const sampleMachine = async ($: any): Promise<void> => {
+  try {
+    const mem = String(await $.fs.read('/proc/meminfo'))
+    const kb = (key: string) => {
+      const hit = new RegExp(`^${key}:\\s+(\\d+) kB`, 'm').exec(mem)
+
+      return hit ? Number(hit[1]) : 0
+    }
+    const totalKb = kb('MemTotal')
+    // "available" is what you can actually use, unlike "free".
+    const usedKb = totalKb - kb('MemAvailable')
+
+    const stat = String(await $.fs.read('/proc/stat'))
+    const cols = (stat.split('\n')[0] ?? '').trim().split(/\s+/).slice(1).map(Number)
+    const total = cols.reduce((a, b) => a + b, 0)
+    const idle = (cols[3] ?? 0) + (cols[4] ?? 0)
+    let cpuPct = 0
+    if (cpuPrev !== null) {
+      const dTotal = total - cpuPrev.total
+      const dIdle = idle - cpuPrev.idle
+      if (dTotal > 0) cpuPct = Math.max(0, Math.min(100, Math.round(100 * (1 - dIdle / dTotal))))
+    }
+    cpuPrev = { idle, total }
+
+    await update($, machine, prev => ({
+      ramUsedMb: Math.round(usedKb / 1024),
+      ramTotalMb: Math.round(totalKb / 1024),
+      cpuPct,
+      gpuC: prev?.gpuC,
+      gpuUsedMb: prev?.gpuUsedMb,
+      gpuTotalMb: prev?.gpuTotalMb,
+    }))
+  } catch {
+    /* metrics are decoration; never let them break the HUD */
+  }
+}
+
+/** The GPU costs a subprocess, so sample it far less often than /proc. */
+const sampleGpu = async ($: any): Promise<void> => {
+  try {
+    const { stdout } = await $.process.run([
+      'nvidia-smi',
+      '--query-gpu=temperature.gpu,memory.used,memory.total',
+      '--format=csv,noheader,nounits',
+    ])
+    const [c, used, total] = String(stdout).trim().split(',').map(v => Number(v.trim()))
+    if (!Number.isFinite(c)) return
+    await update($, machine, prev =>
+      prev === null ? prev : { ...prev, gpuC: c, gpuUsedMb: used, gpuTotalMb: total },
+    )
+  } catch {
+    /* no nvidia-smi, or no GPU: the panel just omits that row */
+  }
+}
+
 /** Pull `ttfa 0.4s, play 11.4s, record 18.3s, stt 0.6s` out of converse's report. */
 const num = (text: string, key: string) => {
   const hit = new RegExp(`${key}\\s+([0-9.]+)s`).exec(text)
@@ -51,6 +116,13 @@ const heardFrom = (text: string) => {
   const hit = /Voice response:\s*([\s\S]*?)(?:\(STT:|\| Timing:|$)/.exec(text)
 
   return (hit?.[1] ?? '').replace(/\s+/g, ' ').trim()
+}
+
+/** A ten-cell meter, readable from across the room. */
+const bar = (frac: number) => {
+  const filled = Math.max(0, Math.min(10, Math.round(frac * 10)))
+
+  return '█'.repeat(filled) + '░'.repeat(10 - filled)
 }
 
 const COLOR: Record<Phase, string> = {
@@ -142,6 +214,10 @@ export const register: Register = on => {
       })()
       // Show a capture as it lands, not only when Claude next speaks.
       $.clock.every(1200, () => void drainFile($))
+      void sampleMachine($)
+      $.clock.every(2000, () => void sampleMachine($))
+      void sampleGpu($)
+      $.clock.every(10000, () => void sampleGpu($))
     } catch {
       /* no background listening; the HUD still works */
     }
@@ -238,10 +314,13 @@ export const register: Register = on => {
           `\n\n[voice-hud] Said aloud while you were working, caught by the ` +
           `background listener (transcription may be imperfect): ${said}`
 
-        // Only touch a result whose shape makes this safe: a plain string, or
-        // a record with string stdout. Anything else keeps its own schema.
+        // Only touch a result whose shape makes this safe. A string result is
+        // appended to ONLY for converse: core validates a built-in tool's
+        // result against its own output schema, and handing Bash a string
+        // where it declares a record fails the whole tool call -- which it
+        // did, once, before this was narrowed.
         let carried: typeof ran | undefined
-        if (typeof ran.result === 'string') {
+        if (voice && typeof ran.result === 'string') {
           carried = { ...ran, result: `${ran.result}${banner}` }
         } else if (
           ran.result !== null &&
@@ -297,6 +376,7 @@ export const register: Register = on => {
     const now = await read($, activity)
     const turn = await read($, lastTurn)
     const mine = await read($, caught)
+    const box = await read($, machine)
     const pending = mine.filter(one => !one.delivered)
     // The ear records through tool calls too, not just the gaps between them.
     const armed = now.phase === 'thinking' || now.phase === 'tool'
@@ -334,6 +414,28 @@ export const register: Register = on => {
           ))}
           {mine.length === 0 && <Text dimColor>nothing caught yet</Text>}
         </Box>
+
+        {box !== null && (
+          <Box flexDirection="column">
+            <Text bold dimColor>
+              MACHINE
+            </Text>
+            <Text color={box.ramUsedMb / box.ramTotalMb > 0.85 ? 'red' : undefined}>
+              {bar(box.ramUsedMb / box.ramTotalMb)} ram {(box.ramUsedMb / 1024).toFixed(1)}/
+              {(box.ramTotalMb / 1024).toFixed(1)}G
+            </Text>
+            <Text color={box.cpuPct > 85 ? 'red' : undefined}>
+              {bar(box.cpuPct / 100)} cpu {box.cpuPct}%
+            </Text>
+            {box.gpuC !== undefined && (
+              <Text color={box.gpuC > 85 ? 'red' : box.gpuC > 75 ? 'yellow' : undefined}>
+                {bar((box.gpuUsedMb ?? 0) / (box.gpuTotalMb || 1))} gpu {box.gpuC}°C{' '}
+                {(((box.gpuUsedMb ?? 0) / 1024)).toFixed(1)}/
+                {(((box.gpuTotalMb ?? 0) / 1024)).toFixed(1)}G
+              </Text>
+            )}
+          </Box>
+        )}
 
         {turn && (
           <Box flexDirection="column">

@@ -41,6 +41,18 @@ export type Interjection = {
   delivered: boolean
 }
 
+/** How hard this machine is working, for the panel. */
+export type Machine = {
+  ramUsedMb: number
+  ramTotalMb: number
+  /** Whole percent, 0-100, across all cores. */
+  cpuPct: number
+  /** Celsius, when the GPU can be read; otherwise undefined. */
+  gpuC?: number
+  gpuUsedMb?: number
+  gpuTotalMb?: number
+}
+
 declare module 'claude-code' {
   interface PluginState {
     'voice-hud': {
@@ -49,6 +61,7 @@ declare module 'claude-code' {
       log: Shaped<LogLine[]>
       turnCount: Shaped<number>
       caught: Shaped<Interjection[]>
+      machine: Shaped<Machine | null>
     }
   }
 }
