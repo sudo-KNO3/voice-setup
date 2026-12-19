@@ -54,6 +54,19 @@ MAX_WORDS = 4
 LEAD = re.compile(r"^(ok|okay|hey|yo|now|claude|please|can you|could you|just)\s+")
 # Talking about a command rather than giving one.
 META = re.compile(r"\b(saying|said|say|says|the word|word pause|word play|spelled)\b")
+
+# Since the listener switched to silence segmentation, an utterance is a
+# whole thought, not a 2s sliver -- a short-phrase rule almost never matches
+# now. So also accept an explicit imperative anywhere in a longer sentence:
+# "I'm going to give you the command, pause the video." should fire.
+PHRASES: list[tuple[re.Pattern[str], str, str]] = [
+    (re.compile(r"\b(unpause|resume)\s+(the\s+)?(video|it|that)\b"), "k", "play"),
+    (re.compile(r"\bplay\s+(the\s+)?(video|it|that)\b"), "k", "play"),
+    (re.compile(r"\bpause\s+(the\s+)?(video|it|that)\b"), "k", "pause"),
+    (re.compile(r"\bunmute\s+(the\s+)?(video|it|that|tab)\b"), "m", "unmute"),
+    (re.compile(r"\bmute\s+(the\s+)?(video|it|that|tab)\b"), "m", "mute"),
+    (re.compile(r"\b(go\s+)?full ?screen\s*(it|the video)?\b"), "f", "fullscreen"),
+]
 # Do not fire the same thing twice because two chunks both caught the word.
 REPEAT_GUARD_S = 3.0
 
@@ -150,12 +163,20 @@ def main() -> int:
                     if META.search(text):
                         continue
                     nwords = len(head.split())
-                    for pattern, key, label in COMMANDS:
-                        m = pattern.search(head)
-                        if not m:
-                            continue
-                        if nwords > 3 and m.start() != 0:
-                            continue
+                    hits: list[tuple[str, str]] = []
+                    if nwords <= MAX_WORDS:
+                        for pattern, key, label in COMMANDS:
+                            m = pattern.search(head)
+                            if m and not (nwords > 3 and m.start() != 0):
+                                hits.append((key, label))
+                                break
+                    if not hits:
+                        # An explicit imperative, at any sentence length.
+                        for pattern, key, label in PHRASES:
+                            if pattern.search(text):
+                                hits.append((key, label))
+                                break
+                    for key, label in hits:
                         now = time.monotonic()
                         if now - last.get(label, -99) < REPEAT_GUARD_S:
                             break
