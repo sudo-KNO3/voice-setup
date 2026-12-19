@@ -8,17 +8,48 @@ description: Drive the TV by voice — open YouTube or any streaming site in Chr
 Kiefer is on the couch, not at the keyboard. He talks, you drive the browser.
 Be brief out loud: he is trying to watch something, not have a conversation.
 
-## The setup this depends on
+## Rule zero: never drive the work machine
 
-- Chrome on **this laptop** must be the selected browser. Check with
-  `list_connected_browsers` — the Linux one has `isLocal: true`. His Windows
-  work machine is also connected and has been picked by mistake before, which
-  opened a video on a computer he could not see. **Always confirm `isLocal`
-  before the first action of a session.** See the memory note on work vs
-  personal machines.
+Before **every** browser action — not once per session — call
+`list_connected_browsers` and confirm the entry with `isLocal: true` also has
+`inUse: true`. If it does not, `select_browser` with the local `deviceId`
+first. Then act.
+
+This is not caution for its own sake. It has gone wrong twice. The second
+time, **restarting the local Chrome silently handed control back to his
+Windows work machine**: killing Chrome drops the extension's connection, the
+reconnect is a new connection, and the session's selection falls back to the
+other browser with no warning at all. `tabs_context_mcp` kept returning a
+stale tab id from before the restart, so everything looked fine while tabs
+opened on his work computer. His words: "stop driving my fucking work
+machine."
+
+So: **after any Chrome restart, re-select before doing anything else.**
+
+## Trust the real screen, not the extension
+
+The extension's screenshots show page content only — no tab strip, no window
+frame — so they cannot tell you whether what you are driving is what he sees.
+Twice I read him a page that was not on his screen. Capture the real window:
+
+```bash
+# find the window
+for id in $(xwininfo -root -children | grep -oiE '^\s+0x[0-9a-f]+'); do
+  xprop -id $id WM_CLASS | grep -qi Google-chrome && xwininfo -id $id | grep -q '1920' && WID=$id
+done
+xwd -id $WID -out /tmp/c.xwd
+ffmpeg -loglevel error -y -i /tmp/c.xwd -frames:v 1 /tmp/c.png   # Pillow cannot read xwd
+```
+
+Then read `/tmp/c.png`. It shows the tab strip, so you can see which tab is
+actually in front. GNOME's screenshot D-Bus is blocked (`AccessDenied`), and
+`grim`, `import` and `scrot` are not installed.
+
+## The rest of the setup
+
 - The TV is `HDMI-3`, to the right of the laptop screen (`eDP-1`).
-- Audio already goes to the TV through the echo-cancel sink, so barge-in
-  works: he can talk over you and you stop.
+- Audio goes to the TV through the echo-cancel sink, so barge-in works: he
+  can talk over you and you stop.
 
 ## Starting — put Chrome on the TV yourself
 
