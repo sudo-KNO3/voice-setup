@@ -150,16 +150,39 @@ then `key` with `f`. Confirm in four words or fewer ("Playing it now").
 Then **stop talking.** Do not narrate, do not ask how it is, do not offer
 related videos. He is watching. Say nothing until he speaks.
 
-## Controls he will ask for
+## Commands — fixed vocabulary, run them, don't improvise
 
-| He says | Do |
+He asked for this directly: "we should have a list of commands for this
+website so you don't have to keep looking at shit." Match loosely on meaning,
+then run the exact thing below. Do not screenshot first; do not explain.
+Confirm in four words or fewer, or say nothing.
+
+`$V` below means `const v = document.querySelector('video')`.
+
+| He says | Do exactly this |
 | --- | --- |
-| pause / stop / play | `key` `space` on the player |
-| skip the ad | find and click the skip button; if it is not clickable yet, say "not yet" and wait |
-| fullscreen / exit fullscreen | `key` `f` |
-| back | `navigate` with `url: "back"` |
-| louder / quieter | `key` arrow up / down on the player |
-| next / another one | back to the list, read the next few |
+| pause / stop / hold on | `v.pause()` |
+| play / unpause / resume / go | `await v.play()` |
+| mute | `v.muted = true` |
+| unmute / sound / audio | `v.muted = false; v.volume = 1` — and if he says the **tab** is muted, that is Chrome's own per-tab mute, which JavaScript cannot touch: open the video in a **new tab** and close the old one. Tab mute does not carry over. Clicking the tab's speaker icon by coordinates is unreliable. |
+| louder / quieter | `v.volume = Math.min(1, v.volume + 0.2)` / `Math.max(0, v.volume - 0.2)` |
+| fullscreen | `find` the `Full screen (f)` button and click it — `requestFullscreen()` from script is refused, it needs a real gesture |
+| exit fullscreen | `document.exitFullscreen()` |
+| skip forward / back N | `v.currentTime += N` (default 10) |
+| restart it | `v.currentTime = 0` |
+| home / homepage | `navigate` to `https://www.youtube.com`, then re-apply zoom |
+| back | `navigate` with `url: "back"` — he prefers this to going home, it keeps the videos he was looking at |
+| search X | `navigate` to `https://www.youtube.com/results?search_query=<X urlencoded>` |
+| scroll / more | `window.scrollBy({top: Math.round(innerHeight*0.85), behavior:'smooth'})` |
+| scroll up / back up | same with a negative top |
+| top | `window.scrollTo({top:0, behavior:'smooth'})` |
+| skip the ad | `find` the skip button and click; if not clickable yet say "not yet" and wait |
+
+**After any navigation, re-apply the zoom** (`document.documentElement.style.zoom='0.5'`) — a page load resets it.
+
+**Clicking the player pauses it.** Clicking to focus and then pressing `f`
+leaves the video paused; call `v.play()` afterwards, or use the fullscreen
+button instead.
 
 ## Don'ts
 
