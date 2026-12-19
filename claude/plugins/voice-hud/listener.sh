@@ -22,8 +22,11 @@ CHIME="${VOICE_HUD_CHIME-/usr/share/sounds/freedesktop/stereo/message.oga}"
 # interjection twice; a mod reload or a stale process made that easy to hit.
 LOCK="${OUT}.lock"
 exec 9>"$LOCK"
-if ! flock -n 9; then
-  echo "voice-hud: another listener already holds $LOCK; exiting" >&2
+# Wait for the lock rather than refusing it. A mod reload kills the old child
+# and starts a new one, and -n lost that race: the newcomer saw the dying
+# copy's lock, exited, and the session was left with no listener at all.
+if ! flock -w 15 9; then
+  echo "voice-hud: another listener still holds $LOCK after 15s; exiting" >&2
   exit 0
 fi
 

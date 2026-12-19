@@ -52,6 +52,12 @@ Firing also arms the background listener, because `converse` does not start
 recording until its playback finishes — without that, the words you interrupt
 with would go nowhere.
 
+**A `tv` skill** (`claude/skills/tv/`) — the point of all of the above. Say
+you want to watch something and Claude opens it in Chrome on the TV, reads the
+titles back, plays what you name, puts it fullscreen, and then stops talking.
+Barge-in means you can cut it off mid-sentence; the background listener means
+it hears you during a page load.
+
 **Desktop notification hooks** (`claude/settings-hooks.json`) — a loud popup
 when Claude needs approval, a quiet one when it's your turn. No popup per
 reply, since the reply is already spoken aloud.
@@ -64,6 +70,9 @@ cd voice-setup
 ./install.sh --dry-run   # see what it would touch
 ./install.sh
 ```
+
+The `tv` skill goes in `~/.claude/skills/tv/`; `install.sh` does not place it
+for you, since skills are personal. Copy it if you want it.
 
 It detects your own microphone and output devices, backs up anything it would
 overwrite, and refuses to guess about your settings file.
