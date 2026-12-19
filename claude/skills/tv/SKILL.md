@@ -73,9 +73,15 @@ Chrome is under XWayland so X11 input reaches it. No sudo, no xdotool.
 
 ## Where you may go
 
-`sites.txt` beside this file lists the sites he has allowed, one per line.
-Read it. Open anything on it freely. **Anything not on it, ask first** — and
-if he approves it for good, add the line.
+`sites.txt` beside this file lists allowed sites, one `<shortname> <url>` per
+line. Read it at the start of a TV session. Today that is YouTube; he handles
+his other streaming sites himself and does not want them wired in.
+
+**Anything not in the file: ask first.** If he approves it, add the line.
+
+Two sites were asked for and refused: `moviesq.com` and StreamEast, both
+unlicensed. He accepted that. Do not re-offer them, do not treat their
+absence as an oversight, and do not help reach them another way.
 
 ## Popups and overlays
 

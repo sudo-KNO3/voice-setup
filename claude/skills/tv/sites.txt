@@ -1,7 +1,11 @@
-# Sites the TV skill may open and click around in.
-# One per line: <shortname> <url>
-# Lines starting with # are ignored. Kiefer adds to this himself.
-#
-# Nothing outside this list gets opened without asking him first.
+# Sites the TV skill may open and click around in. One per line:
+#   <shortname>  <url>
+# Anything not listed does not get opened without asking first.
 
-youtube   https://www.youtube.com
+youtube    https://www.youtube.com
+
+# Add more by uncommenting or writing your own line:
+# tubi     https://tubitv.com          (free and legal)
+# netflix  https://www.netflix.com
+# crave    https://www.crave.ca
+# tsn      https://www.tsn.ca
