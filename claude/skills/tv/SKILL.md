@@ -180,6 +180,20 @@ Confirm in four words or fewer, or say nothing.
 
 **After any navigation, re-apply the zoom** (`document.documentElement.style.zoom='0.5'`) — a page load resets it.
 
+**Clear the zoom BEFORE going fullscreen, and exit fullscreen first if you
+are already in it.** The CSS zoom applies to the fullscreen element too, so a
+video goes fullscreen at half size in the corner — he described it as "half
+loaded". Clearing the zoom while already fullscreen leaves a stale layout
+with the picture off to one side, so the order matters:
+
+```js
+if (document.fullscreenElement) await document.exitFullscreen()
+document.documentElement.style.zoom = ''
+```
+
+then click the player's `Full screen (f)` button, then `v.play()`. Re-apply
+the zoom when you come back to a listing page.
+
 **Clicking the player pauses it.** Clicking to focus and then pressing `f`
 leaves the video paused; call `v.play()` afterwards, or use the fullscreen
 button instead.
