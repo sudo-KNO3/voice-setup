@@ -110,14 +110,27 @@ via `javascript_tool`. Chrome's own zoom shortcuts (`ctrl+-`) are blocked by
 the `computer` tool, and page zoom is reset by a navigation, so re-apply it
 after each one.
 
-## Reading a page to him
+## Reading a page to him — LOOK, don't query
 
-Take a screenshot at `scale: 0.5` — enough to read titles, a quarter of the
-tokens. Then say the options as a short numbered list, **titles only**.
-Channel names, view counts and ages are noise unless he asks.
+**Take a screenshot and read it with your eyes.** His instruction, after
+watching me get it wrong: "I'd prefer if you looked instead of query text,
+because you're probably going to be more correct in your inference if you
+look at the screen."
 
-Three to five at a time. Never read a whole page. If nothing appeals, scroll
-and read the next few.
+He is right, and here is the case that proved it. He asked for a video called
+"You should learn systems programming". A DOM query over
+`ytd-video-renderer #video-title` found nothing, twice, and a quoted YouTube
+search found nothing — so I told him it did not exist. It was sitting on the
+home page the whole time, in the **Shorts** row, which uses entirely
+different elements. One screenshot found it instantly.
+
+So: `computer` screenshot at `scale: 0.45`–`0.55`, read it, say what you see.
+Use `find` to get a `ref` for clicking once you have spotted the thing.
+Treat a DOM query as a fallback, never as proof that something is absent.
+
+Then say the options as a short list, **titles only**. Channel names, view
+counts and ages are noise unless he asks. Three to five at a time; never read
+a whole page. If nothing appeals, scroll and read the next few.
 
 ## Picking something
 
