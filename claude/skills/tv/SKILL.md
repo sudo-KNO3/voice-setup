@@ -20,12 +20,45 @@ Be brief out loud: he is trying to watch something, not have a conversation.
 - Audio already goes to the TV through the echo-cancel sink, so barge-in
   works: he can talk over you and you stop.
 
-## Starting
+## Starting — put Chrome on the TV yourself
 
-1. `list_connected_browsers`; if the local one is not in use, `select_browser`
-   with the Linux `deviceId`.
-2. `tabs_context_mcp` with `createIfEmpty: true`.
-3. `navigate` to the site. Say nothing until the page is up.
+Do not ask him to drag a window. This works:
+
+```bash
+pkill -f google-chrome; sleep 3
+google-chrome --ozone-platform=x11 \
+  --window-position=1920,0 --window-size=1920,1080 about:blank &
+```
+
+`--ozone-platform=x11` is the whole trick. Under native Wayland Chrome ignores
+`--window-position`; under XWayland it honours it exactly. Get the TV's x
+offset from `xrandr --listmonitors` (`HDMI-3 ... +1920+0` → `1920`), never
+hardcode it.
+
+Verify rather than assume, with `xwininfo -root -children` and `xprop`:
+the window should report its width and an `Absolute upper-left X` matching
+the TV.
+
+**The tab you drive must be the tab he sees.** The extension works only on
+tabs in its own group, and a tab he opened himself will sit in front of yours
+while you drive an invisible one — this happened. Restarting Chrome with no
+startup URL fixes it: Chrome restores the session, the extension's tab comes
+back as `selectedTabId`, and it is the only one. Check `tabs_context_mcp`
+reports exactly one tab and that it is selected.
+
+Then `navigate`, and say nothing until the page is up.
+
+## Zoom out for couch distance
+
+YouTube at full zoom shows very little from a sofa. After loading:
+
+```js
+document.documentElement.style.zoom = '0.67'
+```
+
+via `javascript_tool`. Chrome's own zoom shortcuts (`ctrl+-`) are blocked by
+the `computer` tool, and page zoom is reset by a navigation, so re-apply it
+after each one.
 
 ## Reading a page to him
 
@@ -76,10 +109,7 @@ related videos. He is watching. Say nothing until he speaks.
 
 ## Known limits — say these plainly rather than pretending
 
-- **Moving the window to the TV is not automatic.** This is Wayland, which
-  does not let a program place another program's window, and Chrome ignores
-  `--window-position` there. He drags the Chrome window onto the TV once and
-  Chrome reopens there afterwards.
 - A video he opens from your click plays in the tab the extension controls.
   If he opens something himself in a different window, call
   `tabs_context_mcp` again before acting, or you will drive the wrong tab.
+- Transcription of titles he says back is rough. Match on meaning.
