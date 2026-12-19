@@ -1,0 +1,6 @@
+{
+  "name": "voice-hud",
+  "version": "0.1.0",
+  "description": "Glanceable live state for voice-driven sessions: what Claude is doing now, and the timing of the last spoken turn.",
+  "types": "./types/index.d.ts"
+}

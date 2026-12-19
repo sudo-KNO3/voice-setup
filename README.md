@@ -1,0 +1,87 @@
+# voice-setup
+
+A hands-free Claude Code setup for Linux: local speech in, local speech out,
+and a terminal panel that shows what Claude is doing so you can work without
+watching the screen.
+
+Built and tested on Ubuntu with PipeWire, a Dell G5 5500 and a GTX 1660 Ti.
+Nothing here needs sudo.
+
+## What's in it
+
+**Microphone noise suppression** (`pipewire/`) — WebRTC noise suppression via
+`libpipewire-module-echo-cancel`, which PipeWire already ships. On a laptop
+with audible fans this is not cosmetic: it is the difference between voice
+turns that end when you stop talking and voice turns that run to their timeout
+every single time. It cut the median noise frame by 62×. The whole
+investigation, with the measurements, is in [docs/DIAGNOSIS.md](docs/DIAGNOSIS.md).
+
+**The `voice-hud` mod** (`claude/plugins/voice-hud/`) — a Claude Code plugin
+that draws a panel beside the transcript:
+
+- one large word for what Claude is doing now — `LISTENING`, `SPEAKING`,
+  `THINKING`, `WORKING`, `READY` — in a colour-matched box, mirrored into the
+  spinner and the status line
+- the previous turn's microphone, Whisper and playback seconds, plus the
+  opening words of what Whisper heard, so you can see it understood you
+- a second box for the background listener, below
+
+**The background listener** (`claude/plugins/voice-hud/listener.sh`) — the
+interesting part. You cannot interrupt Claude mid-sentence on this path
+(see the barge-in note in [docs/DIAGNOSIS.md](docs/DIAGNOSIS.md)), so instead
+this records while Claude is *working*, transcribes through your local Whisper,
+and hands the text over at the next tool result. Talk during a long tool call
+and it arrives in Claude's context a second or two later, with a chime so you
+know it landed. The second panel box shows each line as `· caught`, then
+`✓ in context` once Claude actually has it.
+
+It only records while Claude is working, never while Claude is speaking or
+listening, so it cannot transcribe Claude's own voice off the speakers and
+cannot compete with `converse` for the same words.
+
+**Desktop notification hooks** (`claude/settings-hooks.json`) — a loud popup
+when Claude needs approval, a quiet one when it's your turn. No popup per
+reply, since the reply is already spoken aloud.
+
+## Install
+
+```bash
+git clone https://github.com/sudo-KNO3/voice-setup
+cd voice-setup
+./install.sh --dry-run   # see what it would touch
+./install.sh
+```
+
+It detects your own microphone and output devices, backs up anything it would
+overwrite, and refuses to guess about your settings file.
+
+Then:
+
+```bash
+systemctl --user restart pipewire pipewire-pulse wireplumber
+pactl set-default-source mic_ns
+pactl set-source-volume mic_ns 55%       # lower if your mic clips
+
+claude --plugin-dir ~/.claude/plugins/voice-hud
+```
+
+## Requirements
+
+PipeWire (with `libpipewire-module-echo-cancel`), `pulseaudio-utils` for
+`parecord`/`paplay`, `python3`, `curl`, `flock`, and `libnotify-bin` for the
+popups. Plus [VoiceMode](https://github.com/mbailey/voicemode) with a local
+Whisper server on `127.0.0.1:2022` and Kokoro on `127.0.0.1:8880`.
+
+## Known rough edges
+
+- The listener records in 4-second chunks, so a long sentence can be cut
+  across two transcripts. Raising the chunk length fixes that but delays the
+  chime.
+- Whisper narrates silence as `(crickets chirping)`, `[BLANK_AUDIO]`, `*sighs*`
+  and similar. These are filtered, but the filter is a list, not magic.
+- The panel needs a wide terminal — it docks beside the transcript from about
+  110 columns and waits below that.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).

@@ -1,0 +1,5 @@
+# Engine-generated type contracts, laid down when the mod loads.
+.claude-plugin/types/
+**/.claude-plugin/types/
+tsconfig.json
+*.bak-*

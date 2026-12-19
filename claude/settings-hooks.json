@@ -1,0 +1,25 @@
+{
+  "_comment": "Merge this `hooks` key into ~/.claude/settings.json. Desktop popups for the moments that otherwise leave you waiting blind. There is deliberately no Stop hook: Kokoro already speaks every reply, so a popup per turn is noise.",
+  "hooks": {
+    "Notification": [
+      {
+        "matcher": "permission_prompt",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "notify-send -u critical -a Claude -i dialog-question \"Claude needs approval\" \"A tool call is waiting on you.\""
+          }
+        ]
+      },
+      {
+        "matcher": "idle_prompt",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "notify-send -u normal -a Claude -i dialog-information \"Claude is waiting\" \"Your turn.\""
+          }
+        ]
+      }
+    ]
+  }
+}
