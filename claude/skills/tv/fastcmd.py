@@ -47,7 +47,13 @@ COMMANDS: list[tuple[re.Pattern[str], str, str]] = [
 ]
 
 # A command is an instruction, not a passing mention inside a sentence.
-MAX_WORDS = 7
+# Seven was too loose: it fired on "or me saying the word pause", which was
+# him talking ABOUT the word. A real command is short and leads the phrase.
+MAX_WORDS = 4
+# Politeness and filler that may come before the command word.
+LEAD = re.compile(r"^(ok|okay|hey|yo|now|claude|please|can you|could you|just)\s+")
+# Talking about a command rather than giving one.
+META = re.compile(r"\b(saying|said|say|says|the word|word pause|word play|spelled)\b")
 # Do not fire the same thing twice because two chunks both caught the word.
 REPEAT_GUARD_S = 3.0
 
@@ -127,8 +133,28 @@ def main() -> int:
                     text = line.split("\t")[-1].strip().lower()
                     if not text or len(text.split()) > MAX_WORDS:
                         continue
+                    # Strip leading filler, then require the command to be the
+                    # FIRST word. "pause" fires; "the word pause" does not.
+                    stripped = text
+                    while True:
+                        nxt = LEAD.sub("", stripped, count=1)
+                        if nxt == stripped:
+                            break
+                        stripped = nxt
+                    head = re.sub(r"^[^a-z]+", "", stripped)
+                    # Whisper rarely returns a clean one-word chunk: his
+                    # "pause" arrives glued to neighbours, e.g. "saying pause.
+                    # I have.". So allow the word ANYWHERE in a very short
+                    # phrase, and only insist it leads a four-word one. Phrases
+                    # that are plainly ABOUT the word are blocked outright.
+                    if META.search(text):
+                        continue
+                    nwords = len(head.split())
                     for pattern, key, label in COMMANDS:
-                        if not pattern.search(text):
+                        m = pattern.search(head)
+                        if not m:
+                            continue
+                        if nwords > 3 and m.start() != 0:
                             continue
                         now = time.monotonic()
                         if now - last.get(label, -99) < REPEAT_GUARD_S:

@@ -69,18 +69,16 @@ is_noise() {
 # Claude speaking is detected by its TTS stream existing, not by the phase,
 # because the phase cannot tell playback from recording. The echo canceller
 # means the mic does not hear that TTS anyway.
-tts_playing() {
-  pactl list sink-inputs 2>/dev/null     | grep -q 'application.name = "PipeWire ALSA \[python3'
-}
-
-working() {
-  [[ -r "$PHASE_FILE" ]] || return 1
-  case "$(head -c 20 "$PHASE_FILE" 2>/dev/null)" in
-    thinking*|tool*) return 0 ;;
-  esac
-  # Speaking: record. Listening with no TTS stream: converse has the mic.
-  tts_playing
-}
+# Always on.
+#
+# It used to be gated on the phase, which left two holes he kept falling
+# into: speech over Claude's TTS was lost, and speech during a converse
+# listening window never reached fastcmd (converse holds that audio until
+# its window closes, which can be a minute). The echo canceller means this
+# never hears Claude or the television, so there is nothing to gate against;
+# two recorders on the same source is fine. The cost is that a sentence said
+# during a converse window arrives twice, once from each path.
+working() { return 0; }
 
 while true; do
   if ! working; then
