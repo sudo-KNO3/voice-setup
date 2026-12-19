@@ -58,12 +58,28 @@ is_noise() {
 # Record whenever Claude is working and NOT using the microphone itself:
 # "thinking" (between steps) and "tool" (a tool call, often the longest wait,
 # and the one he most wants to talk through). Never "speaking" or "listening".
+# Record whenever Claude is NOT using the microphone itself.
+#
+# That means "thinking" and "tool" (the long waits), and also while Claude is
+# SPEAKING -- which was a dead zone: converse does not start recording until
+# its playback finishes, and the phase reads "listening" for the whole call,
+# so anything said over Claude was lost outright. He asked twice to pause a
+# video and neither request reached anyone.
+#
+# Claude speaking is detected by its TTS stream existing, not by the phase,
+# because the phase cannot tell playback from recording. The echo canceller
+# means the mic does not hear that TTS anyway.
+tts_playing() {
+  pactl list sink-inputs 2>/dev/null     | grep -q 'application.name = "PipeWire ALSA \[python3'
+}
+
 working() {
   [[ -r "$PHASE_FILE" ]] || return 1
   case "$(head -c 20 "$PHASE_FILE" 2>/dev/null)" in
     thinking*|tool*) return 0 ;;
   esac
-  return 1
+  # Speaking: record. Listening with no TTS stream: converse has the mic.
+  tts_playing
 }
 
 while true; do
